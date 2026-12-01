@@ -2,6 +2,20 @@
 
 Embeddable beacon chain event streaming library for Ethereum consensus clients (Linux only).
 
+## Aggregate payload votes
+
+The `AGGREGATE_AND_PROOF` JSON event accepts an optional `original_data_index`
+uint64 alongside `committee_index`. Producers should supply the unmodified
+`AttestationData.index` for Gloas/PQ and omit it for earlier forks or unavailable
+data. The sidecar preserves it in Xatu's `data.original_data_index` wrapper.
+Zero is a known vote; missing or null remains unknown. Values other than 0/1
+are retained for analysis rather than normalized. The existing committee field
+is unchanged, and older producers remain compatible.
+
+Collection also requires the Xatu server/consumer schema from
+`7d159e9642caaad098f8ab830490173fdb64614e` or later and its ClickHouse migration
+031. Existing stored data remains NULL; it cannot be reconstructed by upgrading.
+
 ## Features
 
 - Stream gossipsub events (blocks, attestations, aggregate proofs, blob sidecars, data columns)
