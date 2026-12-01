@@ -162,6 +162,15 @@ func (h *Handler) Start(ctx context.Context) error {
 //
 //nolint:gocyclo // This function handles multiple event types in a switch statement
 func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, eventType EventType) error {
+	// Decode only the optional timestamp header in addition to the typed payload.
+	// A missing/null timestamp must not become a claimed raw epoch-zero time.
+	var sourceHeader struct {
+		TimestampMs *int64 `json:"timestamp_ms"`
+	}
+	if err := json.Unmarshal(rawEvent, &sourceHeader); err != nil {
+		return err
+	}
+	sourceTime := h.sourceTime(sourceHeader.TimestampMs)
 	clockDrift := h.currentClockDrift()
 	clientMeta := h.createNewClientMeta(ctx, clockDrift)
 
@@ -190,7 +199,7 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		return h.handleNewDecoratedEvent(ctx, decoratedEvent)
+		return h.handleSourceEvent(ctx, decoratedEvent, sourceTime)
 
 	case EventTypeAttestation:
 		var eventData gossipsub.RawAttestation
@@ -214,7 +223,7 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		return h.handleNewDecoratedEvent(ctx, decoratedEvent)
+		return h.handleSourceEvent(ctx, decoratedEvent, sourceTime)
 
 	case EventTypeAggregateAndProof:
 		var eventData gossipsub.RawAggregateAndProof
@@ -238,7 +247,7 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		return h.handleNewDecoratedEvent(ctx, decoratedEvent)
+		return h.handleSourceEvent(ctx, decoratedEvent, sourceTime)
 
 	case EventTypeBlobSidecar:
 		var eventData gossipsub.RawBlobSidecar
@@ -262,7 +271,7 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		return h.handleNewDecoratedEvent(ctx, decoratedEvent)
+		return h.handleSourceEvent(ctx, decoratedEvent, sourceTime)
 
 	case EventTypeDataColumnSidecar:
 		var eventData gossipsub.RawDataColumnSidecar
@@ -288,7 +297,7 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		return h.handleNewDecoratedEvent(ctx, decoratedEvent)
+		return h.handleSourceEvent(ctx, decoratedEvent, sourceTime)
 
 	case EventTypeDataColumnSidecarGloas:
 		var eventData gossipsub.RawDataColumnSidecarGloas
@@ -314,7 +323,7 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		return h.handleNewDecoratedEvent(ctx, decoratedEvent)
+		return h.handleSourceEvent(ctx, decoratedEvent, sourceTime)
 
 	case EventTypeExecutionPayloadEnvelope:
 		var eventData gossipsub.RawExecutionPayloadEnvelope
@@ -338,7 +347,7 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		return h.handleNewDecoratedEvent(ctx, decoratedEvent)
+		return h.handleSourceEvent(ctx, decoratedEvent, sourceTime)
 
 	case EventTypeExecutionPayloadBid:
 		var eventData gossipsub.RawExecutionPayloadBid
@@ -362,7 +371,7 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		return h.handleNewDecoratedEvent(ctx, decoratedEvent)
+		return h.handleSourceEvent(ctx, decoratedEvent, sourceTime)
 
 	case EventTypePayloadAttestationMessage:
 		var eventData gossipsub.RawPayloadAttestationMessage
@@ -386,7 +395,7 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		return h.handleNewDecoratedEvent(ctx, decoratedEvent)
+		return h.handleSourceEvent(ctx, decoratedEvent, sourceTime)
 
 	case EventTypeProposerPreferences:
 		var eventData gossipsub.RawProposerPreferences
@@ -410,7 +419,7 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		return h.handleNewDecoratedEvent(ctx, decoratedEvent)
+		return h.handleSourceEvent(ctx, decoratedEvent, sourceTime)
 
 	case EventTypePartialDataColumn:
 		var eventData gossipsub.RawPartialDataColumn
@@ -418,7 +427,7 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		return h.exportEvent(ctx, gossipsub.NewPartialDataColumn(h.log, &eventData, clockDrift, h.wallclock, h.duplicateCache.GossipsubPartialDataColumn, h.blockSlots, clientMeta))
+		return h.exportEvent(ctx, sourceTime, gossipsub.NewPartialDataColumn(h.log, &eventData, clockDrift, h.wallclock, h.duplicateCache.GossipsubPartialDataColumn, h.blockSlots, clientMeta))
 
 	case EventTypeDataColumnCompleted:
 		var eventData gossipsub.RawDataColumnCompleted
@@ -426,7 +435,7 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		return h.exportEvent(ctx, gossipsub.NewDataColumnCompleted(h.log, &eventData, clockDrift, h.wallclock, h.duplicateCache.DataColumnCompleted, h.blockSlots, clientMeta))
+		return h.exportEvent(ctx, sourceTime, gossipsub.NewDataColumnCompleted(h.log, &eventData, clockDrift, h.wallclock, h.duplicateCache.DataColumnCompleted, h.blockSlots, clientMeta))
 
 	case EventTypePartialDataColumnOutcome:
 		var eventData gossipsub.RawPartialDataColumnOutcome
@@ -434,7 +443,7 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		return h.exportEvent(ctx, gossipsub.NewPartialDataColumnOutcome(h.log, &eventData, clockDrift, h.wallclock, h.duplicateCache.GossipsubPartialDataColumnOutcome, h.blockSlots, clientMeta))
+		return h.exportEvent(ctx, sourceTime, gossipsub.NewPartialDataColumnOutcome(h.log, &eventData, clockDrift, h.wallclock, h.duplicateCache.GossipsubPartialDataColumnOutcome, h.blockSlots, clientMeta))
 
 	default:
 		return ErrUnsupportedEventType
@@ -442,7 +451,7 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 }
 
 // exportEvent decorates event and sends it to the sinks unless it should be ignored.
-func (h *Handler) exportEvent(ctx context.Context, event decoratedEventSource) error {
+func (h *Handler) exportEvent(ctx context.Context, sourceTime *xatu.SourceTime, event decoratedEventSource) error {
 	ignore, err := event.ShouldIgnore(ctx)
 	if err != nil {
 		return err
@@ -457,7 +466,7 @@ func (h *Handler) exportEvent(ctx context.Context, event decoratedEventSource) e
 		return err
 	}
 
-	return h.handleNewDecoratedEvent(ctx, decoratedEvent)
+	return h.handleSourceEvent(ctx, decoratedEvent, sourceTime)
 }
 
 // currentClockDrift returns the latest NTP clock offset.

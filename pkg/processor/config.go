@@ -21,6 +21,9 @@ var (
 
 // Config represents the main configuration structure.
 type Config struct {
+	// SourceClock declares the timestamp owner; omission means external/unknown.
+	SourceClock *SourceClockConfig `yaml:"sourceClock"`
+
 	// Outputs configuration
 	Outputs []output.Config `yaml:"outputs"`
 
@@ -60,6 +63,9 @@ type Client struct {
 
 // Validate checks the configuration for errors.
 func (c *Config) Validate() error {
+	if err := c.SourceClock.Validate(); err != nil {
+		return err
+	}
 	for i := range c.Outputs {
 		if err := c.Outputs[i].Validate(); err != nil {
 			return fmt.Errorf("output %s: %w", c.Outputs[i].Name, err)
