@@ -37,25 +37,24 @@ patch adds no network requests, sample-history service or duty-path waits. The G
 export path reads the optional timestamp header and copies a small immutable
 source descriptor into each exported event.
 
-This local branch depends on Xatu shared-contract commit `46d6e698a8ee` (based on
-open query fidelity #1001), represented by the go.mod pseudo-version. It has not
-been pushed or released. For local validation place the isolated `xatu` and
-`xatu-sidecar` clones under one directory with this `go.work`:
+This branch depends on [Xatu source-time preservation #1003](https://github.com/ethpandaops/xatu/pull/1003),
+stacked on query fidelity #1001. `go.mod` pins the published source commit
+[`91cc59f961b5`](https://github.com/ethDreamer/xatu/commit/91cc59f961b550ca9d6b5d32bd6ab5dab0fa7bae)
+through a temporary public-fork replacement, with checksums in `go.sum`. The
+upstream module path cannot resolve this unmerged fork revision yet. After #1003
+lands, replace this temporary pin with the canonical merged/released version.
+A local workspace override is not required for reproduction.
 
-```
-go 1.26.11
-use (
- ./xatu
- ./xatu-sidecar
-)
-replace github.com/ethpandaops/xatu v1.33.2-0.20261201190351-46d6e698a8ee => ./xatu
+Run `GOWORK=off go test -race ./...` and build the shared library with:
+
+```sh
+GOWORK=off go build -buildmode=c-shared -o libxatu.dylib .
 ```
 
-Then run `go test -race ./...` and `go build -buildmode=c-shared -o
-../lib/libxatu.dylib .` (use `.so` on Linux). A future published dependency/release
-must make the source commit and module checksum available; no remote publication
-was performed here. Do not publish a binary built from old v0.1.1 expecting this
-new metadata.
+Use `libxatu.so` on Linux. Build from a pinned sidecar source revision containing
+this change, or use a future real sidecar release that includes it. Released
+v0.1.1 does not emit this metadata. Publishing this PR does not publish a shared
+library release or deploy an image.
 
 Install Xatu schema/consumer support before enabling producers. Use original plus
 exact-corrected ClickHouse columns or the typed query `*_unix_nano` companions for
