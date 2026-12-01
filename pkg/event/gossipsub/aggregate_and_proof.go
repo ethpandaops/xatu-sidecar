@@ -49,7 +49,6 @@ type RawAggregateAndProof struct {
 	AggregationBits     string `json:"aggregation_bits"`
 	Signature           string `json:"signature"`
 
-	// Original Gloas/PQ data.index. Missing input stays unknown, not a zero vote.
 	OriginalDataIndex *uint64 `json:"original_data_index,omitempty"`
 }
 
