@@ -23,12 +23,12 @@ func TestSourceClockIdentityAndPresence(t *testing.T) {
 	require.Empty(t, source.HostId)
 	require.Equal(t, int64(0), source.OriginalDateTime.AsTime().UnixNano())
 	require.Equal(t, uint64(1000000), source.PrecisionNs.Value)
-	h.Config.SourceClock = &SourceClockConfig{Basis: "system_wall", SameProcess: true, HostID: "vm-host"}
+	h.Config.SourceClock = &SourceClockConfig{Basis: sourceSystemWall, SameProcess: true, HostID: "vm-host"}
 	source = h.sourceTime(&zero)
 	require.Equal(t, h.id.String(), source.ProcessId)
 	require.Equal(t, "process:"+h.id.String(), source.ClockId)
 	require.Equal(t, "vm-host", source.HostId)
-	h.Config.SourceClock = &SourceClockConfig{Basis: "system_wall", ClockID: "remote-clock", ProcessID: "remote-process", HostID: "remote-host"}
+	h.Config.SourceClock = &SourceClockConfig{Basis: sourceSystemWall, ClockID: "remote-clock", ProcessID: "remote-process", HostID: "remote-host"}
 	source = h.sourceTime(&zero)
 	require.Equal(t, "remote-process", source.ProcessId)
 	require.NotEqual(t, h.id.String(), source.ProcessId)
@@ -42,7 +42,7 @@ func TestSourceTimeExactCorrectionFromMillisecondInput(t *testing.T) {
 	for _, delta := range []time.Duration{-1234567, 0, 1234567} {
 		t.Run(delta.String(), func(t *testing.T) {
 			h, sink := newTestHandler(t)
-			h.Config.SourceClock = &SourceClockConfig{Basis: "system_wall", SameProcess: true}
+			h.Config.SourceClock = &SourceClockConfig{Basis: sourceSystemWall, SameProcess: true}
 			h.clockDrift.Store(int64(delta))
 			raw := time.Now().Truncate(time.Millisecond)
 			slot, _, err := h.wallclock.Now()
@@ -70,14 +70,14 @@ func TestSourceClockJSONConfigCompatibility(t *testing.T) {
 	var declared Config
 	require.NoError(t, yaml.Unmarshal([]byte(`{"name":"new","sourceClock":{"basis":"system_wall","sameProcess":true,"hostId":"actual-host"}}`), &declared))
 	require.NotNil(t, declared.SourceClock)
-	require.Equal(t, "system_wall", declared.SourceClock.Basis)
+	require.Equal(t, sourceSystemWall, declared.SourceClock.Basis)
 	require.True(t, declared.SourceClock.SameProcess)
 	require.Equal(t, "actual-host", declared.SourceClock.HostID)
 }
 
 func TestSourceTimeConcurrentCorrectionSnapshot(t *testing.T) {
 	h, sink := newTestHandler(t)
-	h.Config.SourceClock = &SourceClockConfig{Basis: "system_wall", SameProcess: true}
+	h.Config.SourceClock = &SourceClockConfig{Basis: sourceSystemWall, SameProcess: true}
 	const first = time.Duration(-1234567)
 	const second = time.Duration(7654321)
 	h.clockDrift.Store(int64(first))
