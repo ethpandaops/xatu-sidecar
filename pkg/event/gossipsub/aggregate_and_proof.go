@@ -48,6 +48,8 @@ type RawAggregateAndProof struct {
 	TargetRoot          string `json:"target_root"`
 	AggregationBits     string `json:"aggregation_bits"`
 	Signature           string `json:"signature"`
+
+	OriginalDataIndex *uint64 `json:"original_data_index,omitempty"`
 }
 
 // NewAggregateAndProof creates a new AggregateAndProof instance from raw event data.
@@ -68,6 +70,11 @@ func NewAggregateAndProof(log logrus.FieldLogger, event *RawAggregateAndProof, c
 func (e *AggregateAndProof) Decorate(ctx context.Context) (*xatu.DecoratedEvent, error) {
 	timestamp := time.UnixMilli(e.event.TimestampMs).Add(e.clockDrift)
 
+	var originalDataIndex *wrapperspb.UInt64Value
+	if e.event.OriginalDataIndex != nil {
+		originalDataIndex = wrapperspb.UInt64(*e.event.OriginalDataIndex)
+	}
+
 	// Create the aggregate and proof message
 	aggregateAndProof := &v1.SignedAggregateAttestationAndProofV2{
 		Message: &v1.AggregateAttestationAndProofV2{
@@ -85,7 +92,8 @@ func (e *AggregateAndProof) Decorate(ctx context.Context) (*xatu.DecoratedEvent,
 						Epoch: wrapperspb.UInt64(e.event.TargetEpoch),
 						Root:  e.event.TargetRoot,
 					},
-					Index: wrapperspb.UInt64(e.event.CommitteeIndex),
+					Index:             wrapperspb.UInt64(e.event.CommitteeIndex),
+					OriginalDataIndex: originalDataIndex,
 				},
 				Signature: e.event.Signature,
 			},

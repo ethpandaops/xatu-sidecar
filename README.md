@@ -203,10 +203,12 @@ The `event_type` field must be one of the following string values:
     "target_epoch": 38576,
     "target_root": "0xfedcba0987654321...",
     "committee_index": 10,
+    "original_data_index": 1,
     "aggregation_bits": "0x01ff",
     "signature": "0x987654321..."
 }
 ```
+`original_data_index` is optional: the unmodified `AttestationData.index` (the Gloas payload vote), omitted or null when unknown.
 
 ### BLOB_SIDECAR Payload
 ```json
