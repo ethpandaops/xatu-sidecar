@@ -156,9 +156,13 @@ The `event_type` field must be one of the following string values:
     "slot": 1234567,
     "epoch": 38576,
     "block_root": "0x1234567890abcdef...",
-    "proposer_index": 12345
+    "proposer_index": 12345,
+    "message_size_compressed": 1024,
+    "message_size_uncompressed": 2048,
+    "message_size_source": "snappy_cache"
 }
 ```
+`message_size_compressed`, `message_size_uncompressed` and `message_size_source` (`snappy_cache` or `decompressed_fallback`, saying which size `message_size` holds) are optional on `BEACON_BLOCK`, `AGGREGATE_AND_PROOF` and `EXECUTION_PAYLOAD_ENVELOPE`. Omit a size when it is unknown.
 
 ### ATTESTATION Payload
 ```json

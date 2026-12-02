@@ -5,7 +5,7 @@ go 1.26.11
 require (
 	github.com/beevik/ntp v1.4.3
 	github.com/ethpandaops/ethwallclock v0.4.0
-	github.com/ethpandaops/xatu v1.33.2-0.20261201034720-7d159e9642ca
+	github.com/ethpandaops/xatu v1.33.2-0.20261202034431-b3eccd6a3110
 	github.com/go-co-op/gocron/v2 v2.22.0
 	github.com/google/uuid v1.6.0
 	github.com/jellydator/ttlcache/v3 v3.4.1
