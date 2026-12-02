@@ -5,7 +5,7 @@ go 1.26.11
 require (
 	github.com/beevik/ntp v1.4.3
 	github.com/ethpandaops/ethwallclock v0.4.0
-	github.com/ethpandaops/xatu v1.33.2-0.20261201193956-91cc59f961b5
+	github.com/ethpandaops/xatu v1.33.2-0.20261202054215-acd11234bbd8
 	github.com/go-co-op/gocron/v2 v2.22.0
 	github.com/google/uuid v1.6.0
 	github.com/jellydator/ttlcache/v3 v3.4.1
@@ -111,4 +111,4 @@ require (
 
 // Temporary public source pin for https://github.com/ethpandaops/xatu/pull/1003.
 // Replace with the canonical merged/released version after that prerequisite lands.
-replace github.com/ethpandaops/xatu => github.com/ethDreamer/xatu v1.33.2-0.20261201193956-91cc59f961b5
+replace github.com/ethpandaops/xatu => github.com/ethDreamer/xatu v1.33.2-0.20261202054215-acd11234bbd8

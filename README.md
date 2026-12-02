@@ -170,9 +170,13 @@ The `event_type` field must be one of the following string values:
     "slot": 1234567,
     "epoch": 38576,
     "block_root": "0x1234567890abcdef...",
-    "proposer_index": 12345
+    "proposer_index": 12345,
+    "message_size_compressed": 1024,
+    "message_size_uncompressed": 2048,
+    "message_size_source": "snappy_cache"
 }
 ```
+`message_size_compressed`, `message_size_uncompressed` and `message_size_source` (`snappy_cache` or `decompressed_fallback`, saying which size `message_size` holds) are optional on `BEACON_BLOCK`, `AGGREGATE_AND_PROOF` and `EXECUTION_PAYLOAD_ENVELOPE`. Omit a size when it is unknown.
 
 ### ATTESTATION Payload
 ```json
@@ -217,10 +221,12 @@ The `event_type` field must be one of the following string values:
     "target_epoch": 38576,
     "target_root": "0xfedcba0987654321...",
     "committee_index": 10,
+    "original_data_index": 1,
     "aggregation_bits": "0x01ff",
     "signature": "0x987654321..."
 }
 ```
+`original_data_index` is optional: the unmodified `AttestationData.index` (the Gloas payload vote), omitted or null when unknown.
 
 ### BLOB_SIDECAR Payload
 ```json

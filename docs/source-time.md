@@ -38,8 +38,9 @@ export path reads the optional timestamp header and copies a small immutable
 source descriptor into each exported event.
 
 This branch depends on [Xatu source-time preservation #1003](https://github.com/ethpandaops/xatu/pull/1003),
-stacked on query fidelity #1001. `go.mod` pins the published source commit
-[`91cc59f961b5`](https://github.com/ethDreamer/xatu/commit/91cc59f961b550ca9d6b5d32bd6ab5dab0fa7bae)
+including the merged size provenance contract from #1007. `go.mod` pins the
+published source commit
+[`acd11234bbd8`](https://github.com/ethDreamer/xatu/commit/acd11234bbd8878d9996da80d8940eab20c2e6b1)
 through a temporary public-fork replacement, with checksums in `go.sum`. The
 upstream module path cannot resolve this unmerged fork revision yet. After #1003
 lands, replace this temporary pin with the canonical merged/released version.
@@ -53,8 +54,8 @@ GOWORK=off go build -buildmode=c-shared -o libxatu.dylib .
 
 Use `libxatu.so` on Linux. Build from a pinned sidecar source revision containing
 this change, or use a future real sidecar release that includes it. Released
-v0.1.1 does not emit this metadata. Publishing this PR does not publish a shared
-library release or deploy an image.
+v0.1.3 forwards size provenance but does not emit source timestamp metadata.
+Publishing this PR does not publish a shared library release or deploy an image.
 
 Install Xatu schema/consumer support before enabling producers. Use original plus
 exact-corrected ClickHouse columns or the typed query `*_unix_nano` companions for

@@ -50,7 +50,10 @@ type RawAggregateAndProof struct {
 	Signature           string `json:"signature"`
 
 	// Original Gloas/PQ data.index. Missing input stays unknown, not a zero vote.
-	OriginalDataIndex *uint64 `json:"original_data_index,omitempty"`
+	OriginalDataIndex       *uint64 `json:"original_data_index,omitempty"`
+	MessageSizeCompressed   *uint32 `json:"message_size_compressed,omitempty"`
+	MessageSizeUncompressed *uint32 `json:"message_size_uncompressed,omitempty"`
+	MessageSizeSource       string  `json:"message_size_source,omitempty"`
 }
 
 // NewAggregateAndProof creates a new AggregateAndProof instance from raw event data.
@@ -209,6 +212,9 @@ func (e *AggregateAndProof) getAdditionalData(_ context.Context, timestamp time.
 	extra.MessageId = wrapperspb.String(e.event.MessageID)
 	extra.Topic = wrapperspb.String(e.event.Topic)
 	extra.MessageSize = wrapperspb.UInt32(e.event.MessageSize)
+	extra.MessageSizeCompressed = optionalUInt32(e.event.MessageSizeCompressed)
+	extra.MessageSizeUncompressed = optionalUInt32(e.event.MessageSizeUncompressed)
+	extra.MessageSizeSource = optionalString(e.event.MessageSizeSource)
 
 	return extra, nil
 }
