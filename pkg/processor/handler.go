@@ -22,6 +22,7 @@ import (
 	"github.com/go-co-op/gocron/v2"
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 )
 
 const unknown = "unknown"
@@ -484,6 +485,7 @@ func (h *Handler) createNewClientMeta(_ context.Context, clockDrift time.Duratio
 		ModuleName:     xatu.ModuleName_SIDECAR,
 		Os:             runtime.GOOS,
 		ClockDrift:     clockDriftMillis(clockDrift),
+		ClockDriftMs:   wrapperspb.Int64(clockDrift.Milliseconds()),
 		Ethereum: &xatu.ClientMeta_Ethereum{
 			Network: &xatu.ClientMeta_Ethereum_Network{
 				Name: h.Config.Ethereum.Network.Name,
@@ -531,7 +533,7 @@ func (h *Handler) syncClockDrift(_ context.Context) error {
 		return err
 	}
 
-	drift := response.ClockOffset
+	drift := response.ClockOffset.Round(time.Millisecond)
 	h.clockDrift.Store(int64(drift))
 
 	h.log.WithField("drift", drift).Debug("Updated clock drift")
