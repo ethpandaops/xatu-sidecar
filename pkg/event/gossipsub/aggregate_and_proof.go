@@ -49,7 +49,8 @@ type RawAggregateAndProof struct {
 	AggregationBits     string `json:"aggregation_bits"`
 	Signature           string `json:"signature"`
 
-	OriginalDataIndex *uint64 `json:"original_data_index,omitempty"`
+	OriginalDataIndex     *uint64                `json:"original_data_index,omitempty"`
+	MessageSizeProvenance *MessageSizeProvenance `json:"message_size_provenance,omitempty"`
 }
 
 // NewAggregateAndProof creates a new AggregateAndProof instance from raw event data.
@@ -208,6 +209,7 @@ func (e *AggregateAndProof) getAdditionalData(_ context.Context, timestamp time.
 	extra.MessageId = wrapperspb.String(e.event.MessageID)
 	extra.Topic = wrapperspb.String(e.event.Topic)
 	extra.MessageSize = wrapperspb.UInt32(e.event.MessageSize)
+	extra.MessageSizeProvenance = e.event.MessageSizeProvenance.Proto()
 
 	return extra, nil
 }

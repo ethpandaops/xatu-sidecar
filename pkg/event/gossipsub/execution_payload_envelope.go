@@ -31,17 +31,18 @@ type ExecutionPayloadEnvelope struct {
 
 // RawExecutionPayloadEnvelope represents the raw execution payload envelope data received from gossipsub.
 type RawExecutionPayloadEnvelope struct {
-	TimestampMs     int64  `json:"timestamp_ms"`
-	Slot            uint64 `json:"slot"`
-	Epoch           uint64 `json:"epoch"`
-	BuilderIndex    uint64 `json:"builder_index"`
-	MessageSize     uint32 `json:"message_size"`
-	PeerID          string `json:"peer_id"`
-	MessageID       string `json:"message_id"`
-	Topic           string `json:"topic"`
-	BeaconBlockRoot string `json:"beacon_block_root"`
-	BlockHash       string `json:"block_hash"`
-	StateRoot       string `json:"state_root"`
+	TimestampMs           int64                  `json:"timestamp_ms"`
+	Slot                  uint64                 `json:"slot"`
+	Epoch                 uint64                 `json:"epoch"`
+	BuilderIndex          uint64                 `json:"builder_index"`
+	MessageSize           uint32                 `json:"message_size"`
+	PeerID                string                 `json:"peer_id"`
+	MessageID             string                 `json:"message_id"`
+	Topic                 string                 `json:"topic"`
+	BeaconBlockRoot       string                 `json:"beacon_block_root"`
+	BlockHash             string                 `json:"block_hash"`
+	StateRoot             string                 `json:"state_root"`
+	MessageSizeProvenance *MessageSizeProvenance `json:"message_size_provenance,omitempty"`
 }
 
 // NewExecutionPayloadEnvelope creates a new ExecutionPayloadEnvelope instance from raw event data.
@@ -180,6 +181,7 @@ func (e *ExecutionPayloadEnvelope) getAdditionalData(_ context.Context, timestam
 	extra.Topic = wrapperspb.String(e.event.Topic)
 	extra.MessageId = wrapperspb.String(e.event.MessageID)
 	extra.MessageSize = wrapperspb.UInt32(e.event.MessageSize)
+	extra.MessageSizeProvenance = e.event.MessageSizeProvenance.Proto()
 
 	return extra, nil
 }

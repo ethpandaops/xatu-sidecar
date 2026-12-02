@@ -107,3 +107,5 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20260928230214-8a89bd6388cc // indirect
 	google.golang.org/grpc v1.83.2 // indirect
 )
+
+replace github.com/ethpandaops/xatu => github.com/ethDreamer/xatu v1.33.2-0.20261202020507-677b781187f5

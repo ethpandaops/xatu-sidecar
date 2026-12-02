@@ -32,15 +32,16 @@ type BeaconBlock struct {
 
 // RawBeaconBlock represents the raw beacon block data received from gossipsub.
 type RawBeaconBlock struct {
-	TimestampMs   int64  `json:"timestamp_ms"`
-	Slot          uint64 `json:"slot"`
-	Epoch         uint64 `json:"epoch"`
-	ProposerIndex uint64 `json:"proposer_index"`
-	MessageSize   uint32 `json:"message_size"`
-	PeerID        string `json:"peer_id"`
-	MessageID     string `json:"message_id"`
-	Topic         string `json:"topic"`
-	BlockRoot     string `json:"block_root"`
+	TimestampMs           int64                  `json:"timestamp_ms"`
+	Slot                  uint64                 `json:"slot"`
+	Epoch                 uint64                 `json:"epoch"`
+	ProposerIndex         uint64                 `json:"proposer_index"`
+	MessageSize           uint32                 `json:"message_size"`
+	PeerID                string                 `json:"peer_id"`
+	MessageID             string                 `json:"message_id"`
+	Topic                 string                 `json:"topic"`
+	BlockRoot             string                 `json:"block_root"`
+	MessageSizeProvenance *MessageSizeProvenance `json:"message_size_provenance,omitempty"`
 }
 
 // NewBeaconBlock creates a new BeaconBlock instance from raw event data.
@@ -176,6 +177,7 @@ func (e *BeaconBlock) getAdditionalData(_ context.Context, timestamp time.Time) 
 	extra.Topic = wrapperspb.String(e.event.Topic)
 	extra.MessageId = wrapperspb.String(e.event.MessageID)
 	extra.MessageSize = wrapperspb.UInt32(e.event.MessageSize)
+	extra.MessageSizeProvenance = e.event.MessageSizeProvenance.Proto()
 
 	return extra, nil
 }
