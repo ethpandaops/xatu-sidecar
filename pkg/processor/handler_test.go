@@ -60,12 +60,13 @@ func TestClockDriftMillis(t *testing.T) {
 
 func TestHandleRawEventClockDrift(t *testing.T) {
 	tests := []struct {
-		name      string
-		drift     time.Duration
-		wantDrift uint64
+		name            string
+		drift           time.Duration
+		wantDrift       uint64
+		wantSignedDrift int64
 	}{
-		{name: "positive", drift: 32 * time.Millisecond, wantDrift: 32},
-		{name: "negative", drift: -32 * time.Millisecond, wantDrift: 32},
+		{name: "positive", drift: 32 * time.Millisecond, wantDrift: 32, wantSignedDrift: 32},
+		{name: "negative", drift: -32 * time.Millisecond, wantDrift: 32, wantSignedDrift: -32},
 	}
 
 	for _, tt := range tests {
@@ -104,6 +105,10 @@ func TestHandleRawEventClockDrift(t *testing.T) {
 
 			if got := event.GetMeta().GetClient().GetClockDrift(); got != tt.wantDrift {
 				t.Fatalf("clock_drift = %d, want %d", got, tt.wantDrift)
+			}
+
+			if got := event.GetMeta().GetClient().GetClockDriftMs(); got == nil || got.GetValue() != tt.wantSignedDrift {
+				t.Fatalf("clock_drift_ms = %v, want %d", got, tt.wantSignedDrift)
 			}
 
 			if got, want := event.GetEvent().GetDateTime().AsTime(), now.Add(tt.drift); !got.Equal(want) {
