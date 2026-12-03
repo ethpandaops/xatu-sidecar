@@ -5,7 +5,7 @@ go 1.26.11
 require (
 	github.com/beevik/ntp v1.4.3
 	github.com/ethpandaops/ethwallclock v0.4.0
-	github.com/ethpandaops/xatu v1.33.2-0.20261202055344-8c57cf1bafa6
+	github.com/ethpandaops/xatu v1.37.2-0.20261203015304-1755da71cf02
 	github.com/go-co-op/gocron/v2 v2.22.0
 	github.com/google/uuid v1.6.0
 	github.com/jellydator/ttlcache/v3 v3.4.1
@@ -34,7 +34,7 @@ require (
 	github.com/eapache/queue v1.1.0 // indirect
 	github.com/ethereum/go-ethereum v1.17.6 // indirect
 	github.com/ethpandaops/beacon v0.71.0 // indirect
-	github.com/ethpandaops/go-eth2-client v0.1.13-0.20261125010143-54650ed42315 // indirect
+	github.com/ethpandaops/go-eth2-client v0.1.13-0.20261202224813-6802bca52e92 // indirect
 	github.com/failsafe-go/failsafe-go v0.9.6 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/go-faster/city v1.0.1 // indirect
@@ -68,7 +68,7 @@ require (
 	github.com/pascaldekloe/name v1.0.1 // indirect
 	github.com/philhofer/fwd v1.2.0 // indirect
 	github.com/pierrec/lz4/v4 v4.1.25 // indirect
-	github.com/pk910/dynamic-ssz v1.3.3-0.20260921152246-990798fa9718 // indirect
+	github.com/pk910/dynamic-ssz v1.4.0 // indirect
 	github.com/pk910/hashtree-bindings v0.2.6 // indirect
 	github.com/pkg/errors v0.9.1 // indirect
 	github.com/planetscale/vtprotobuf v0.6.1-0.20240319094008-0393e58bdf10 // indirect
