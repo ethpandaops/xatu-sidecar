@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/ethpandaops/xatu/pkg/observability"
-	"github.com/ethpandaops/xatu/pkg/output"
-	"github.com/ethpandaops/xatu/pkg/processor"
+	"github.com/ethpandaops/xatu/v2/pkg/observability"
+	"github.com/ethpandaops/xatu/v2/pkg/output"
+	"github.com/ethpandaops/xatu/v2/pkg/processor"
 )
 
 // Define static errors for validation.
