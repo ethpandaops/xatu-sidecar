@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ethpandaops/xatu/pkg/proto/xatu"
+	"github.com/ethpandaops/xatu/v2/pkg/proto/xatu"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )

@@ -9,7 +9,7 @@ import (
 
 	"github.com/ethpandaops/ethwallclock"
 	"github.com/ethpandaops/xatu-sidecar/pkg/cache"
-	"github.com/ethpandaops/xatu/pkg/proto/xatu"
+	"github.com/ethpandaops/xatu/v2/pkg/proto/xatu"
 	"github.com/sirupsen/logrus"
 )
 
