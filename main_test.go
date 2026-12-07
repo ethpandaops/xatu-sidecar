@@ -2,9 +2,15 @@ package main
 
 import (
 	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
+	"time"
 )
 
 const awkwardValue = "a\tb #c\nd: e\"f'g\\h"
@@ -167,5 +173,62 @@ func TestDecodeConfigIntoConfig(t *testing.T) {
 
 	if *config.LogLevel != "debug" || config.Processor.Name != awkwardValue || config.Processor.Ethereum.GenesisTime != 1606824023 {
 		t.Fatalf("got log_level %q, name %q and genesis_time %d", *config.LogLevel, config.Processor.Name, config.Processor.Ethereum.GenesisTime)
+	}
+}
+
+func TestInitServesProcessorMetrics(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	addr := listener.Addr().String()
+	listener.Close()
+
+	config := fmt.Sprintf(`metrics_addr: %s
+processor:
+  name: test
+  ntpServer: 127.0.0.1
+  outputs:
+    - name: xatu-test
+      type: xatu
+      config:
+        address: 127.0.0.1:1
+  ethereum:
+    implementation: lighthouse
+    genesis_time: 1606824023
+    seconds_per_slot: 12
+    slots_per_epoch: 32
+    network:
+      name: mainnet
+      id: 1
+  client:
+    name: test
+    version: 0.0.0
+`, addr)
+
+	data := append([]byte(config), 0)
+	if got := Init(&data[0]); got != 0 {
+		t.Fatalf("Init returned %d", got)
+	}
+	t.Cleanup(Shutdown)
+
+	var body []byte
+
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		resp, err := http.Get("http://" + addr + "/metrics")
+		if err == nil {
+			body, _ = io.ReadAll(resp.Body)
+			resp.Body.Close()
+
+			break
+		}
+
+		time.Sleep(50 * time.Millisecond)
+	}
+
+	if !strings.Contains(string(body), `xatu_processor_worker_count{processor="xatu_output_xatu_xatu-test"}`) {
+		t.Fatalf("metrics endpoint did not serve the output processor's metrics:\n%s", body)
 	}
 }

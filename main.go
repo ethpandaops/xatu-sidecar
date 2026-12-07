@@ -11,13 +11,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unsafe" //nolint:gocritic // false positive - C and unsafe are different packages
 
 	"github.com/ethpandaops/xatu-sidecar/pkg/processor"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"github.com/sirupsen/logrus"
 	"gopkg.in/yaml.v3"
 )
@@ -31,8 +34,12 @@ var (
 )
 
 type Config struct {
-	LogLevel  *string           `yaml:"log_level,omitempty"`
-	Processor *processor.Config `yaml:"processor"`
+	LogLevel *string `yaml:"log_level,omitempty"`
+	// MetricsAddr, when set, serves the library's Prometheus metrics (the
+	// xatu_processor_* output metrics) at http://<MetricsAddr>/metrics. The
+	// host client's own metrics endpoint does not include them.
+	MetricsAddr string            `yaml:"metrics_addr,omitempty"`
+	Processor   *processor.Config `yaml:"processor"`
 }
 
 var errUnsetEnvVar = errors.New("config references unset or empty environment variables")
@@ -178,7 +185,26 @@ func Init(configJSON *byte) int32 {
 		return -1
 	}
 
+	if config.MetricsAddr != "" {
+		startMetricsServer(config.MetricsAddr)
+	}
+
 	return 0
+}
+
+func startMetricsServer(addr string) {
+	mux := http.NewServeMux()
+	mux.Handle("/metrics", promhttp.Handler())
+
+	server := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+
+	go func() {
+		log.WithField("addr", addr).Info("Serving metrics")
+
+		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.WithError(err).WithField("addr", addr).Error("Metrics server stopped")
+		}
+	}()
 }
 
 //export SendEventBatch

@@ -72,6 +72,7 @@ The library accepts a YAML configuration with the following structure:
 
 ```yaml
 log_level: info
+metrics_addr: 0.0.0.0:9091 # optional
 processor:
   name: my-beacon-node
   outputs:
@@ -98,6 +99,11 @@ processor:
     version: 1.0.0
   ntpServer: time.google.com
 ```
+
+`metrics_addr` serves the library's Prometheus metrics at `/metrics` on that address. They are the
+xatu output processor metrics (`xatu_processor_items_queued`, `_exported_total`, `_failed_total`,
+`_dropped_total`, `_export_duration_seconds`, `_batch_size`), which the host client's own metrics
+endpoint does not include. Leave it unset to serve nothing.
 
 ### Environment variables
 
