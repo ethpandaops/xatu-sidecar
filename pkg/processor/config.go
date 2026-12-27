@@ -35,6 +35,9 @@ type Config struct {
 
 	// NTP Server to use for clock drift correction
 	NTPServer string `yaml:"ntpServer" default:"time.google.com"`
+
+	// AttestationSignatures sends each attestation's signature with it, which adds about 200 bytes to the event
+	AttestationSignatures bool `yaml:"attestationSignatures" default:"false"`
 }
 
 // Network represents Ethereum network configuration.

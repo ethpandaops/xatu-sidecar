@@ -199,6 +199,10 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
+		if !h.Config.AttestationSignatures {
+			eventData.Signature = ""
+		}
+
 		attestation := gossipsub.NewAttestation(h.log, &eventData, clockDrift, h.wallclock, h.duplicateCache.GossipsubAttestation, clientMeta)
 
 		ignore, err := attestation.ShouldIgnore(ctx)
