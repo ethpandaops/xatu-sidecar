@@ -6,23 +6,25 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"gopkg.in/yaml.v3"
 )
 
 func TestAttestationSignatureIsSentWhenEnabled(t *testing.T) {
 	signature := "0x" + strings.Repeat("ab", 96)
 
 	for _, tc := range []struct {
-		name    string
-		enabled bool
-		want    string
+		name   string
+		config string
+		want   string
 	}{
-		{name: "off by default"},
-		{name: "on", enabled: true, want: signature},
+		{name: "off by default", config: "name: test"},
+		{name: "on", config: "attestationSignatures: true", want: signature},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			handler, sink := newTestHandler(t)
-			if tc.enabled {
-				handler.Config.AttestationSignatures = true
+			if err := yaml.Unmarshal([]byte(tc.config), handler.Config); err != nil {
+				t.Fatal(err)
 			}
 
 			slot, _, err := handler.wallclock.Now()
