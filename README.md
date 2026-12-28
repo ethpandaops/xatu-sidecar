@@ -97,6 +97,9 @@ processor:
     name: my-beacon-node
     version: 1.0.0
   ntpServer: time.google.com
+  # Send each attestation's signature with it. It adds about 200 bytes to every attestation event, so turn it on
+  # for one node a network.
+  attestationSignatures: false
 ```
 
 ### Environment variables

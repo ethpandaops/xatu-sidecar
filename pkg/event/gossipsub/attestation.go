@@ -73,6 +73,7 @@ func (e *Attestation) Decorate(ctx context.Context) (*xatu.DecoratedEvent, error
 	// Create a basic attestation structure
 	attestation := &v1.Attestation{
 		AggregationBits: e.event.AggregationBits,
+		Signature:       e.event.Signature,
 		Data: &v1.AttestationData{
 			Slot:            e.event.Slot,
 			BeaconBlockRoot: e.event.AttestationDataRoot,
