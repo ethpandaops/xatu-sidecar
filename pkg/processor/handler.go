@@ -9,6 +9,7 @@ import (
 	//nolint:gosec // only exposed if pprofAddr config is set
 	_ "net/http/pprof"
 	"runtime"
+	"sync/atomic"
 	"time"
 
 	"github.com/beevik/ntp"
@@ -16,11 +17,12 @@ import (
 	"github.com/ethpandaops/xatu-sidecar/pkg/cache"
 	"github.com/ethpandaops/xatu-sidecar/pkg/event/gossipsub"
 	"github.com/ethpandaops/xatu-sidecar/pkg/version"
-	"github.com/ethpandaops/xatu/pkg/output"
-	"github.com/ethpandaops/xatu/pkg/proto/xatu"
+	"github.com/ethpandaops/xatu/v2/pkg/output"
+	"github.com/ethpandaops/xatu/v2/pkg/proto/xatu"
 	"github.com/go-co-op/gocron/v2"
 	"github.com/google/uuid"
 	"github.com/sirupsen/logrus"
+	"google.golang.org/protobuf/types/known/wrapperspb"
 )
 
 const unknown = "unknown"
@@ -37,12 +39,13 @@ type Handler struct {
 	sinks          []output.Sink
 	Config         *Config
 	duplicateCache *cache.DuplicateCache
+	blockSlots     *cache.BlockSlotCache
 	wallclock      *ethwallclock.EthereumBeaconChain
 	summary        *Summary
 	log            logrus.FieldLogger
 	scheduler      gocron.Scheduler
 	id             uuid.UUID
-	clockDrift     time.Duration
+	clockDrift     atomic.Int64
 }
 
 // EventType represents the type of blockchain event.
@@ -69,7 +72,19 @@ const (
 	EventTypePayloadAttestationMessage EventType = "PAYLOAD_ATTESTATION_MESSAGE"
 	// EventTypeProposerPreferences represents an ePBS proposer preferences event.
 	EventTypeProposerPreferences EventType = "PROPOSER_PREFERENCES"
+	// EventTypePartialDataColumn represents a gossipsub partial messages extension part on a data column topic.
+	EventTypePartialDataColumn EventType = "PARTIAL_DATA_COLUMN"
+	// EventTypeDataColumnCompleted represents a custody data column becoming fully available.
+	EventTypeDataColumnCompleted EventType = "DATA_COLUMN_COMPLETED"
+	// EventTypePartialDataColumnOutcome represents the validation verdict for a received partial data column.
+	EventTypePartialDataColumnOutcome EventType = "PARTIAL_DATA_COLUMN_OUTCOME"
 )
+
+// decoratedEventSource is a raw client event that can be filtered and decorated for export.
+type decoratedEventSource interface {
+	ShouldIgnore(ctx context.Context) (bool, error)
+	Decorate(ctx context.Context) (*xatu.DecoratedEvent, error)
+}
 
 // NewHandler creates a new Handler instance.
 func NewHandler(_ context.Context, log logrus.FieldLogger, config *Config) (*Handler, error) {
@@ -97,6 +112,9 @@ func NewHandler(_ context.Context, log logrus.FieldLogger, config *Config) (*Han
 	duplicateCache := cache.NewDuplicateCache()
 	duplicateCache.Start()
 
+	blockSlots := cache.NewBlockSlotCache()
+	blockSlots.Start()
+
 	scheduler, err := gocron.NewScheduler(gocron.WithLocation(time.Local))
 	if err != nil {
 		return nil, err
@@ -105,9 +123,9 @@ func NewHandler(_ context.Context, log logrus.FieldLogger, config *Config) (*Han
 	s := &Handler{
 		Config:         config,
 		sinks:          sinks,
-		clockDrift:     time.Duration(0),
 		log:            log,
 		duplicateCache: duplicateCache,
+		blockSlots:     blockSlots,
 		wallclock:      wallclock,
 		id:             uuid.New(),
 		summary:        NewSummary(log, time.Duration(60)*time.Second),
@@ -145,7 +163,8 @@ func (h *Handler) Start(ctx context.Context) error {
 //
 //nolint:gocyclo // This function handles multiple event types in a switch statement
 func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, eventType EventType) error {
-	clientMeta := h.createNewClientMeta(ctx)
+	clockDrift := h.currentClockDrift()
+	clientMeta := h.createNewClientMeta(ctx, clockDrift)
 
 	switch eventType {
 	case EventTypeBeaconBlock:
@@ -154,7 +173,9 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		beaconBlock := gossipsub.NewBeaconBlock(h.log, &eventData, h.clockDrift, h.wallclock, h.duplicateCache.GossipsubBeaconBlock, clientMeta)
+		h.blockSlots.Resolve(eventData.BlockRoot, eventData.Slot)
+
+		beaconBlock := gossipsub.NewBeaconBlock(h.log, &eventData, clockDrift, h.wallclock, h.duplicateCache.GossipsubBeaconBlock, clientMeta)
 
 		ignore, err := beaconBlock.ShouldIgnore(ctx)
 		if err != nil {
@@ -178,7 +199,11 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		attestation := gossipsub.NewAttestation(h.log, &eventData, h.clockDrift, h.wallclock, h.duplicateCache.GossipsubAttestation, clientMeta)
+		if !h.Config.AttestationSignatures {
+			eventData.Signature = ""
+		}
+
+		attestation := gossipsub.NewAttestation(h.log, &eventData, clockDrift, h.wallclock, h.duplicateCache.GossipsubAttestation, clientMeta)
 
 		ignore, err := attestation.ShouldIgnore(ctx)
 		if err != nil {
@@ -202,7 +227,7 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		aggregateAndProof := gossipsub.NewAggregateAndProof(h.log, &eventData, h.clockDrift, h.wallclock, h.duplicateCache.GossipsubAggregateAndProof, clientMeta)
+		aggregateAndProof := gossipsub.NewAggregateAndProof(h.log, &eventData, clockDrift, h.wallclock, h.duplicateCache.GossipsubAggregateAndProof, clientMeta)
 
 		ignore, err := aggregateAndProof.ShouldIgnore(ctx)
 		if err != nil {
@@ -226,7 +251,7 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		blobSidecar := gossipsub.NewBlobSidecar(h.log, &eventData, h.clockDrift, h.wallclock, h.duplicateCache.GossipsubBlobSidecar, clientMeta)
+		blobSidecar := gossipsub.NewBlobSidecar(h.log, &eventData, clockDrift, h.wallclock, h.duplicateCache.GossipsubBlobSidecar, clientMeta)
 
 		ignore, err := blobSidecar.ShouldIgnore(ctx)
 		if err != nil {
@@ -250,7 +275,9 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		dataColumnSidecar := gossipsub.NewDataColumnSidecar(h.log, &eventData, h.clockDrift, h.wallclock, h.duplicateCache.GossipsubDataColumnSidecar, clientMeta)
+		h.blockSlots.Resolve(eventData.BlockRoot, eventData.Slot)
+
+		dataColumnSidecar := gossipsub.NewDataColumnSidecar(h.log, &eventData, clockDrift, h.wallclock, h.duplicateCache.GossipsubDataColumnSidecar, clientMeta)
 
 		ignore, err := dataColumnSidecar.ShouldIgnore(ctx)
 		if err != nil {
@@ -274,7 +301,9 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		dataColumnSidecarGloas := gossipsub.NewDataColumnSidecarGloas(h.log, &eventData, h.clockDrift, h.wallclock, h.duplicateCache.GossipsubDataColumnSidecar, clientMeta)
+		h.blockSlots.Resolve(eventData.BlockRoot, eventData.Slot)
+
+		dataColumnSidecarGloas := gossipsub.NewDataColumnSidecarGloas(h.log, &eventData, clockDrift, h.wallclock, h.duplicateCache.GossipsubDataColumnSidecar, clientMeta)
 
 		ignore, err := dataColumnSidecarGloas.ShouldIgnore(ctx)
 		if err != nil {
@@ -298,7 +327,7 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		envelope := gossipsub.NewExecutionPayloadEnvelope(h.log, &eventData, h.clockDrift, h.wallclock, h.duplicateCache.GossipsubExecutionPayloadEnvelope, clientMeta)
+		envelope := gossipsub.NewExecutionPayloadEnvelope(h.log, &eventData, clockDrift, h.wallclock, h.duplicateCache.GossipsubExecutionPayloadEnvelope, clientMeta)
 
 		ignore, err := envelope.ShouldIgnore(ctx)
 		if err != nil {
@@ -322,7 +351,7 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		bid := gossipsub.NewExecutionPayloadBid(h.log, &eventData, h.clockDrift, h.wallclock, h.duplicateCache.GossipsubExecutionPayloadBid, clientMeta)
+		bid := gossipsub.NewExecutionPayloadBid(h.log, &eventData, clockDrift, h.wallclock, h.duplicateCache.GossipsubExecutionPayloadBid, clientMeta)
 
 		ignore, err := bid.ShouldIgnore(ctx)
 		if err != nil {
@@ -346,7 +375,7 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		payloadAttestation := gossipsub.NewPayloadAttestationMessage(h.log, &eventData, h.clockDrift, h.wallclock, h.duplicateCache.GossipsubPayloadAttestationMessage, clientMeta)
+		payloadAttestation := gossipsub.NewPayloadAttestationMessage(h.log, &eventData, clockDrift, h.wallclock, h.duplicateCache.GossipsubPayloadAttestationMessage, clientMeta)
 
 		ignore, err := payloadAttestation.ShouldIgnore(ctx)
 		if err != nil {
@@ -370,7 +399,7 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 			return err
 		}
 
-		preferences := gossipsub.NewProposerPreferences(h.log, &eventData, h.clockDrift, h.wallclock, h.duplicateCache.GossipsubProposerPreferences, clientMeta)
+		preferences := gossipsub.NewProposerPreferences(h.log, &eventData, clockDrift, h.wallclock, h.duplicateCache.GossipsubProposerPreferences, clientMeta)
 
 		ignore, err := preferences.ShouldIgnore(ctx)
 		if err != nil {
@@ -388,12 +417,70 @@ func (h *Handler) HandleRawEvent(ctx context.Context, rawEvent json.RawMessage, 
 
 		return h.handleNewDecoratedEvent(ctx, decoratedEvent)
 
+	case EventTypePartialDataColumn:
+		var eventData gossipsub.RawPartialDataColumn
+		if err := json.Unmarshal(rawEvent, &eventData); err != nil {
+			return err
+		}
+
+		return h.exportEvent(ctx, gossipsub.NewPartialDataColumn(h.log, &eventData, clockDrift, h.wallclock, h.duplicateCache.GossipsubPartialDataColumn, h.blockSlots, clientMeta))
+
+	case EventTypeDataColumnCompleted:
+		var eventData gossipsub.RawDataColumnCompleted
+		if err := json.Unmarshal(rawEvent, &eventData); err != nil {
+			return err
+		}
+
+		return h.exportEvent(ctx, gossipsub.NewDataColumnCompleted(h.log, &eventData, clockDrift, h.wallclock, h.duplicateCache.DataColumnCompleted, h.blockSlots, clientMeta))
+
+	case EventTypePartialDataColumnOutcome:
+		var eventData gossipsub.RawPartialDataColumnOutcome
+		if err := json.Unmarshal(rawEvent, &eventData); err != nil {
+			return err
+		}
+
+		return h.exportEvent(ctx, gossipsub.NewPartialDataColumnOutcome(h.log, &eventData, clockDrift, h.wallclock, h.duplicateCache.GossipsubPartialDataColumnOutcome, h.blockSlots, clientMeta))
+
 	default:
 		return ErrUnsupportedEventType
 	}
 }
 
-func (h *Handler) createNewClientMeta(_ context.Context) *xatu.ClientMeta {
+// exportEvent decorates event and sends it to the sinks unless it should be ignored.
+func (h *Handler) exportEvent(ctx context.Context, event decoratedEventSource) error {
+	ignore, err := event.ShouldIgnore(ctx)
+	if err != nil {
+		return err
+	}
+
+	if ignore {
+		return nil
+	}
+
+	decoratedEvent, err := event.Decorate(ctx)
+	if err != nil {
+		return err
+	}
+
+	return h.handleNewDecoratedEvent(ctx, decoratedEvent)
+}
+
+// currentClockDrift returns the latest NTP clock offset.
+func (h *Handler) currentClockDrift() time.Duration {
+	return time.Duration(h.clockDrift.Load())
+}
+
+// clockDriftMillis returns |drift| in milliseconds, as ClientMeta.clock_drift is unsigned.
+func clockDriftMillis(drift time.Duration) uint64 {
+	ms := drift.Milliseconds()
+	if ms < 0 {
+		ms = -ms
+	}
+
+	return uint64(ms) //nolint:gosec // ms is non-negative
+}
+
+func (h *Handler) createNewClientMeta(_ context.Context, clockDrift time.Duration) *xatu.ClientMeta {
 	return &xatu.ClientMeta{
 		Name:           h.Config.Name,
 		Version:        version.Short(),
@@ -401,7 +488,8 @@ func (h *Handler) createNewClientMeta(_ context.Context) *xatu.ClientMeta {
 		Implementation: fmt.Sprintf("Xatu Sidecar (%s)", h.Config.Ethereum.Implementation),
 		ModuleName:     xatu.ModuleName_SIDECAR,
 		Os:             runtime.GOOS,
-		ClockDrift:     uint64(h.clockDrift.Milliseconds()), //nolint:gosec // milliseconds won't overflow
+		ClockDrift:     clockDriftMillis(clockDrift),
+		ClockDriftMs:   wrapperspb.Int64(clockDrift.Milliseconds()),
 		Ethereum: &xatu.ClientMeta_Ethereum{
 			Network: &xatu.ClientMeta_Ethereum_Network{
 				Name: h.Config.Ethereum.Network.Name,
@@ -449,12 +537,13 @@ func (h *Handler) syncClockDrift(_ context.Context) error {
 		return err
 	}
 
-	h.clockDrift = response.ClockOffset
+	drift := response.ClockOffset.Round(time.Millisecond)
+	h.clockDrift.Store(int64(drift))
 
-	h.log.WithField("drift", h.clockDrift).Debug("Updated clock drift")
+	h.log.WithField("drift", drift).Debug("Updated clock drift")
 
-	if h.clockDrift > 2*time.Second || h.clockDrift < -2*time.Second {
-		h.log.WithField("drift", h.clockDrift).Warn("Large clock drift detected, consider configuring an NTP server on your instance")
+	if drift > 2*time.Second || drift < -2*time.Second {
+		h.log.WithField("drift", drift).Warn("Large clock drift detected, consider configuring an NTP server on your instance")
 	}
 
 	return err
@@ -498,6 +587,10 @@ func (h *Handler) Stop(ctx context.Context) error {
 
 	if h.wallclock != nil {
 		h.wallclock.Stop()
+	}
+
+	if h.blockSlots != nil {
+		h.blockSlots.Stop()
 	}
 
 	return nil

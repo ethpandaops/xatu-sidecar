@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/ethpandaops/ethwallclock"
-	v1 "github.com/ethpandaops/xatu/pkg/proto/eth/v1"
-	"github.com/ethpandaops/xatu/pkg/proto/libp2p"
-	"github.com/ethpandaops/xatu/pkg/proto/xatu"
+	v1 "github.com/ethpandaops/xatu/v2/pkg/proto/eth/v1"
+	"github.com/ethpandaops/xatu/v2/pkg/proto/libp2p"
+	"github.com/ethpandaops/xatu/v2/pkg/proto/xatu"
 	"github.com/google/uuid"
 	ttlcache "github.com/jellydator/ttlcache/v3"
 	hashstructure "github.com/mitchellh/hashstructure/v2"
@@ -48,6 +48,11 @@ type RawAggregateAndProof struct {
 	TargetRoot          string `json:"target_root"`
 	AggregationBits     string `json:"aggregation_bits"`
 	Signature           string `json:"signature"`
+
+	OriginalDataIndex       *uint64 `json:"original_data_index,omitempty"`
+	MessageSizeCompressed   *uint32 `json:"message_size_compressed,omitempty"`
+	MessageSizeUncompressed *uint32 `json:"message_size_uncompressed,omitempty"`
+	MessageSizeSource       string  `json:"message_size_source,omitempty"`
 }
 
 // NewAggregateAndProof creates a new AggregateAndProof instance from raw event data.
@@ -68,6 +73,11 @@ func NewAggregateAndProof(log logrus.FieldLogger, event *RawAggregateAndProof, c
 func (e *AggregateAndProof) Decorate(ctx context.Context) (*xatu.DecoratedEvent, error) {
 	timestamp := time.UnixMilli(e.event.TimestampMs).Add(e.clockDrift)
 
+	var originalDataIndex *wrapperspb.UInt64Value
+	if e.event.OriginalDataIndex != nil {
+		originalDataIndex = wrapperspb.UInt64(*e.event.OriginalDataIndex)
+	}
+
 	// Create the aggregate and proof message
 	aggregateAndProof := &v1.SignedAggregateAttestationAndProofV2{
 		Message: &v1.AggregateAttestationAndProofV2{
@@ -85,7 +95,8 @@ func (e *AggregateAndProof) Decorate(ctx context.Context) (*xatu.DecoratedEvent,
 						Epoch: wrapperspb.UInt64(e.event.TargetEpoch),
 						Root:  e.event.TargetRoot,
 					},
-					Index: wrapperspb.UInt64(e.event.CommitteeIndex),
+					Index:             wrapperspb.UInt64(e.event.CommitteeIndex),
+					OriginalDataIndex: originalDataIndex,
 				},
 				Signature: e.event.Signature,
 			},
@@ -194,6 +205,9 @@ func (e *AggregateAndProof) getAdditionalData(_ context.Context, timestamp time.
 	extra.MessageId = wrapperspb.String(e.event.MessageID)
 	extra.Topic = wrapperspb.String(e.event.Topic)
 	extra.MessageSize = wrapperspb.UInt32(e.event.MessageSize)
+	extra.MessageSizeCompressed = optionalUInt32(e.event.MessageSizeCompressed)
+	extra.MessageSizeUncompressed = optionalUInt32(e.event.MessageSizeUncompressed)
+	extra.MessageSizeSource = optionalString(e.event.MessageSizeSource)
 
 	return extra, nil
 }

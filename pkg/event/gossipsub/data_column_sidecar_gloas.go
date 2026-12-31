@@ -6,9 +6,9 @@ import (
 	"time"
 
 	"github.com/ethpandaops/ethwallclock"
-	"github.com/ethpandaops/xatu/pkg/proto/libp2p"
-	"github.com/ethpandaops/xatu/pkg/proto/libp2p/gossipsub"
-	"github.com/ethpandaops/xatu/pkg/proto/xatu"
+	"github.com/ethpandaops/xatu/v2/pkg/proto/libp2p"
+	"github.com/ethpandaops/xatu/v2/pkg/proto/libp2p/gossipsub"
+	"github.com/ethpandaops/xatu/v2/pkg/proto/xatu"
 	"github.com/google/uuid"
 	ttlcache "github.com/jellydator/ttlcache/v3"
 	hashstructure "github.com/mitchellh/hashstructure/v2"
@@ -110,7 +110,7 @@ func (e *DataColumnSidecarGloas) ShouldIgnore(_ context.Context) (bool, error) {
 			logFieldHash:               hash,
 			logFieldTimeSinceFirstItem: time.Since(item.Value()),
 			logFieldSlot:               e.event.Slot,
-			"column_index":             e.event.ColumnIndex,
+			logFieldColumnIndex:        e.event.ColumnIndex,
 		}).Debug("Duplicate gloas data column sidecar event received")
 
 		return true, nil

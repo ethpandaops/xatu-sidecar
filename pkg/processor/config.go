@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/ethpandaops/xatu/pkg/observability"
-	"github.com/ethpandaops/xatu/pkg/output"
-	"github.com/ethpandaops/xatu/pkg/processor"
+	"github.com/ethpandaops/xatu/v2/pkg/observability"
+	"github.com/ethpandaops/xatu/v2/pkg/output"
+	"github.com/ethpandaops/xatu/v2/pkg/processor"
 )
 
 // Define static errors for validation.
@@ -35,6 +35,9 @@ type Config struct {
 
 	// NTP Server to use for clock drift correction
 	NTPServer string `yaml:"ntpServer" default:"time.google.com"`
+
+	// AttestationSignatures sends each attestation's signature with it, which adds about 200 bytes to the event
+	AttestationSignatures bool `yaml:"attestationSignatures" default:"false"`
 }
 
 // Network represents Ethereum network configuration.

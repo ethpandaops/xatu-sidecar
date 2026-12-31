@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/ethpandaops/ethwallclock"
-	"github.com/ethpandaops/xatu/pkg/proto/libp2p"
-	"github.com/ethpandaops/xatu/pkg/proto/libp2p/gossipsub"
-	"github.com/ethpandaops/xatu/pkg/proto/xatu"
+	"github.com/ethpandaops/xatu/v2/pkg/proto/libp2p"
+	"github.com/ethpandaops/xatu/v2/pkg/proto/libp2p/gossipsub"
+	"github.com/ethpandaops/xatu/v2/pkg/proto/xatu"
 	"github.com/google/uuid"
 	ttlcache "github.com/jellydator/ttlcache/v3"
 	hashstructure "github.com/mitchellh/hashstructure/v2"
@@ -32,15 +32,18 @@ type BeaconBlock struct {
 
 // RawBeaconBlock represents the raw beacon block data received from gossipsub.
 type RawBeaconBlock struct {
-	TimestampMs   int64  `json:"timestamp_ms"`
-	Slot          uint64 `json:"slot"`
-	Epoch         uint64 `json:"epoch"`
-	ProposerIndex uint64 `json:"proposer_index"`
-	MessageSize   uint32 `json:"message_size"`
-	PeerID        string `json:"peer_id"`
-	MessageID     string `json:"message_id"`
-	Topic         string `json:"topic"`
-	BlockRoot     string `json:"block_root"`
+	TimestampMs             int64   `json:"timestamp_ms"`
+	Slot                    uint64  `json:"slot"`
+	Epoch                   uint64  `json:"epoch"`
+	ProposerIndex           uint64  `json:"proposer_index"`
+	MessageSize             uint32  `json:"message_size"`
+	PeerID                  string  `json:"peer_id"`
+	MessageID               string  `json:"message_id"`
+	Topic                   string  `json:"topic"`
+	BlockRoot               string  `json:"block_root"`
+	MessageSizeCompressed   *uint32 `json:"message_size_compressed,omitempty"`
+	MessageSizeUncompressed *uint32 `json:"message_size_uncompressed,omitempty"`
+	MessageSizeSource       string  `json:"message_size_source,omitempty"`
 }
 
 // NewBeaconBlock creates a new BeaconBlock instance from raw event data.
@@ -170,6 +173,9 @@ func (e *BeaconBlock) getAdditionalData(_ context.Context, timestamp time.Time) 
 	extra.Topic = wrapperspb.String(e.event.Topic)
 	extra.MessageId = wrapperspb.String(e.event.MessageID)
 	extra.MessageSize = wrapperspb.UInt32(e.event.MessageSize)
+	extra.MessageSizeCompressed = optionalUInt32(e.event.MessageSizeCompressed)
+	extra.MessageSizeUncompressed = optionalUInt32(e.event.MessageSizeUncompressed)
+	extra.MessageSizeSource = optionalString(e.event.MessageSizeSource)
 
 	return extra, nil
 }
